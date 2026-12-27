@@ -1,0 +1,39 @@
+name: Validate release
+description: Checks the version, release note, lockfile and tag, and that changes needing a release have a higher version.
+
+inputs:
+  version-file:
+    description: JSON file with a top-level "version".
+    default: package.json
+  notes-dir:
+    description: Folder holding v<version>.md release notes.
+    default: release-notes
+  exempt-paths:
+    description: Regular expressions, one per line, for paths that can change without a new version.
+    default: ''
+  base-ref:
+    description: Ref to compare with. Empty for no comparison, or "tag" for the current version's own tag.
+    default: ''
+
+outputs:
+  version:
+    description: The validated version.
+    value: ${{ steps.validate.outputs.version }}
+  tag:
+    description: The version's tag, v<version>.
+    value: ${{ steps.validate.outputs.tag }}
+  is-new:
+    description: '"true" when the tag does not exist yet.'
+    value: ${{ steps.validate.outputs.is-new }}
+
+runs:
+  using: composite
+  steps:
+    - id: validate
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/validate.mjs"
+      env:
+        VERSION_FILE: ${{ inputs.version-file }}
+        NOTES_DIR: ${{ inputs.notes-dir }}
+        EXEMPT_PATHS: ${{ inputs.exempt-paths }}
+        BASE_REF: ${{ inputs.base-ref }}

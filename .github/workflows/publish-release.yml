@@ -1,0 +1,56 @@
+name: Publish release (reusable)
+
+# Call this on pushes to the default branch, with "contents: write". It tags a new version and creates its GitHub
+# Release from the release note. When the version is already released, it passes if only exempt files have changed since.
+on:
+  workflow_call:
+    inputs:
+      version-file:
+        description: JSON file with a top-level "version".
+        type: string
+        default: package.json
+      notes-dir:
+        description: Folder holding v<version>.md release notes.
+        type: string
+        default: release-notes
+      exempt-paths:
+        description: Regular expressions, one per line, for paths that can change without a new version.
+        type: string
+        default: |
+          ^release-notes/
+          ^\.github/
+          \.md$
+    outputs:
+      released:
+        description: '"true" when this run created a release.'
+        value: ${{ jobs.publish.outputs.released }}
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: publish-release
+      cancel-in-progress: false
+    outputs:
+      released: ${{ steps.meta.outputs.is-new }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: meta
+        uses: R-Whalen/github-workflows/actions/validate-release@v1
+        with:
+          version-file: ${{ inputs.version-file }}
+          notes-dir: ${{ inputs.notes-dir }}
+          exempt-paths: ${{ inputs.exempt-paths }}
+          base-ref: tag
+      - name: Create tag and GitHub Release
+        if: steps.meta.outputs.is-new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          NOTES_DIR: ${{ inputs.notes-dir }}
+        run: gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file "$NOTES_DIR/$TAG.md"
