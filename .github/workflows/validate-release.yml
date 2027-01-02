@@ -17,7 +17,7 @@ on:
           release/
           hotfix/
       version-file:
-        description: JSON file with a top-level "version".
+        description: JSON file with a top-level "version", or a plain text file holding only the version.
         type: string
         default: package.json
       notes-dir:
@@ -52,10 +52,11 @@ jobs:
           done <<< "$PREFIXES"
           echo "::error::Branch $HEAD_REF cannot be merged into $BASE_REF. Only branches starting with one of the following can: $(echo $PREFIXES). Open the pull request into the release branch instead, then merge that release branch."
           exit 1
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
-      - uses: R-Whalen/github-workflows/actions/validate-release@v1
+      - uses: $/actions/validate-release
         with:
           version-file: ${{ inputs.version-file }}
           notes-dir: ${{ inputs.notes-dir }}

@@ -124,3 +124,29 @@ test('the action script follows a release from new, to published, to needing a b
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('the action script reads a plain text version file, in the working tree and at the base', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'release-'))
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args], { cwd: dir, stdio: 'ignore' })
+  const env = { ...process.env, VERSION_FILE: 'VERSION', NOTES_DIR: 'notes', EXEMPT_PATHS: '', BASE_REF: 'base', GITHUB_OUTPUT: '' }
+  const run = () => spawnSync(process.execPath, [resolve(import.meta.dirname, '../validate.mjs')], { cwd: dir, encoding: 'utf8', env })
+  try {
+    mkdirSync(join(dir, 'notes'))
+    git('init', '-q')
+    writeFileSync(join(dir, 'VERSION'), '0.3.2\n')
+    writeFileSync(join(dir, 'notes/v0.3.2.md'), note('v0.3.2'))
+    git('add', '.')
+    git('commit', '-q', '-m', 'base')
+    git('branch', 'base')
+    writeFileSync(join(dir, 'code.py'), 'x')
+    git('add', '.')
+    git('commit', '-q', '-m', 'code')
+    assert.match(run().stderr, /version 0\.3\.2 is not greater than base \(0\.3\.2\)/)
+
+    writeFileSync(join(dir, 'VERSION'), '0.3.3\n')
+    writeFileSync(join(dir, 'notes/v0.3.3.md'), note('v0.3.3'))
+    assert.equal(run().stdout, 'version=0.3.3\ntag=v0.3.3\nis-new=true\n')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

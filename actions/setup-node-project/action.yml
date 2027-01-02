@@ -1,0 +1,30 @@
+name: Set up a Node project
+description: Installs Node and the locked dependencies with npm or pnpm. Check the repository out first.
+
+inputs:
+  package-manager:
+    description: npm or pnpm. pnpm takes its version from "packageManager" in package.json.
+    default: npm
+  node-version-file:
+    description: File naming the Node version, such as .nvmrc or package.json.
+    default: .nvmrc
+  install:
+    description: '"false" to skip installing dependencies.'
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - if: inputs.package-manager == 'pnpm'
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: ${{ inputs.node-version-file }}
+        cache: ${{ inputs.install == 'true' && inputs.package-manager || '' }}
+        package-manager-cache: false
+    - if: inputs.install == 'true' && inputs.package-manager == 'npm'
+      shell: bash
+      run: npm ci
+    - if: inputs.install == 'true' && inputs.package-manager == 'pnpm'
+      shell: bash
+      run: pnpm install --frozen-lockfile

@@ -1,0 +1,15 @@
+name: Audit npm dependencies
+description: Fails when a runtime dependency in package-lock.json has a known vulnerability. Set up Node first.
+
+inputs:
+  level:
+    description: Lowest severity that fails (low, moderate, high or critical).
+    default: high
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        LEVEL: ${{ inputs.level }}
+      run: npm audit --omit=dev --audit-level="$LEVEL"
