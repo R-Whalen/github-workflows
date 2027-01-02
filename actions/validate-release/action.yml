@@ -3,7 +3,7 @@ description: Checks the version, release note, lockfile and tag, and that change
 
 inputs:
   version-file:
-    description: JSON file with a top-level "version".
+    description: JSON file with a top-level "version", or a plain text file holding only the version.
     default: package.json
   notes-dir:
     description: Folder holding v<version>.md release notes.

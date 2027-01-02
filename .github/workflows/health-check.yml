@@ -1,0 +1,35 @@
+name: Health check (reusable)
+
+# Call this on a schedule. Two failures in a row, 60 seconds apart, fail the run, so one dropped request
+# doesn't email the repository owner.
+on:
+  workflow_call:
+    inputs:
+      url:
+        description: Address that answers 200 when the service is healthy.
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask twice before failing
+        env:
+          HEALTH_CHECK_URL: ${{ inputs.url }}
+        run: |
+          for attempt in 1 2; do
+            status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+              --max-time 20 --header 'Cache-Control: no-cache' "$HEALTH_CHECK_URL" || true)"
+            if [ "$status" = "200" ]; then
+              echo "Health check passed."
+              exit 0
+            fi
+            echo "Attempt $attempt: the health check answered ${status:-nothing}."
+            [ "$attempt" = 2 ] || sleep 60
+          done
+          echo "::error::The health check failed twice in a row."
+          exit 1

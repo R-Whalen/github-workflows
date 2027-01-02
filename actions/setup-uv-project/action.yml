@@ -1,0 +1,18 @@
+name: Set up a uv project
+description: Installs uv and the locked Python dependencies. Check the repository out first.
+
+inputs:
+  working-directory:
+    description: Folder holding pyproject.toml and uv.lock.
+    default: .
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        enable-cache: true
+        cache-dependency-glob: ${{ inputs.working-directory }}/uv.lock
+    - shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: uv sync --locked
