@@ -1,5 +1,5 @@
 // Configured through the environment, so workflow values never reach a shell command line.
-//   VERSION_FILE  JSON file with a top-level "version"
+//   VERSION_FILE  JSON file with a top-level "version", or a plain text file holding only the version
 //   NOTES_DIR     folder of v<version>.md release notes
 //   EXEMPT_PATHS  one regular expression per line
 //   BASE_REF      ref to compare with. Empty: no comparison. "tag": the current version's own tag, if it exists
@@ -13,7 +13,9 @@ const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
 const lines = (text) => text.split('\n').map((line) => line.trim()).filter(Boolean)
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'))
 
-const { version } = readJson(VERSION_FILE)
+const parseVersion = (text) => (VERSION_FILE.endsWith('.json') ? JSON.parse(text).version : text.trim())
+
+const version = parseVersion(readFileSync(VERSION_FILE, 'utf8'))
 const valid = typeof version === 'string' && SEMVER.test(version)
 const tag = `v${version}`
 const tagExists = valid && git('tag', '--list', tag) !== ''
@@ -21,7 +23,7 @@ const notePath = `${NOTES_DIR}/${tag}.md`
 
 function versionAt(ref) {
   try {
-    return JSON.parse(git('show', `${ref}:${VERSION_FILE}`)).version ?? ''
+    return parseVersion(git('show', `${ref}:${VERSION_FILE}`)) ?? ''
   } catch {
     return ''
   }
