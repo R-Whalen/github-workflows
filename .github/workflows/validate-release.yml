@@ -1,10 +1,21 @@
 name: Validate release (reusable)
 
-# Call this on pull requests. A higher version is only required on pull requests into the default branch, because
-# pull requests into a release or hotfix branch share that branch's version.
+# Call this on pull requests. Only a release or hotfix branch may be merged into the main branch, so every change
+# reaches it inside a versioned release. A higher version is only required on pull requests into the main branch,
+# because pull requests into a release or hotfix branch share that branch's version.
 on:
   workflow_call:
     inputs:
+      main-branch:
+        description: Branch that only release branches may be merged into. Empty means the repository's default branch.
+        type: string
+        default: ''
+      release-branch-prefixes:
+        description: Head branches allowed to merge into the main branch, as name prefixes, one per line.
+        type: string
+        default: |
+          release/
+          hotfix/
       version-file:
         description: JSON file with a top-level "version", or a plain text file holding only the version.
         type: string
@@ -28,6 +39,19 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
+      - name: Only a release branch may merge into the main branch
+        if: github.base_ref == (inputs.main-branch || github.event.repository.default_branch)
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+          PREFIXES: ${{ inputs.release-branch-prefixes }}
+        run: |
+          while IFS= read -r prefix; do
+            prefix="${prefix%$'\r'}"
+            if [ -n "$prefix" ] && [[ "$HEAD_REF" == "$prefix"* ]]; then exit 0; fi
+          done <<< "$PREFIXES"
+          echo "::error::Branch $HEAD_REF cannot be merged into $BASE_REF. Only branches starting with one of the following can: $(echo $PREFIXES). Open the pull request into the release branch instead, then merge that release branch."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -37,4 +61,4 @@ jobs:
           version-file: ${{ inputs.version-file }}
           notes-dir: ${{ inputs.notes-dir }}
           exempt-paths: ${{ inputs.exempt-paths }}
-          base-ref: ${{ github.base_ref == github.event.repository.default_branch && format('origin/{0}', github.base_ref) || '' }}
+          base-ref: ${{ github.base_ref == (inputs.main-branch || github.event.repository.default_branch) && format('origin/{0}', github.base_ref) || '' }}
